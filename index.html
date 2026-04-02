@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+ <title>Monte Carlo — Pricing</title>
+ <style>
+ *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+ :root {
+ --navy: #0d1b2e;
+ --navy-mid: #152540;
+ --blue: #1d5fdb;
+ --blue-light: #3b82f6;
+ --blue-xlight: #eff6ff;
+ --teal: #0ea5e9;
+ --green: #10b981;
+ --gray-50: #f8fafc;
+ --gray-100: #f1f5f9;
+ --gray-200: #e2e8f0;
+ --gray-400: #94a3b8;
+ --gray-600: #475569;
+ --gray-800: #1e293b;
+ --text: #0f172a;
+ --gold: #f59e0b;
+ --radius: 12px;
+ }
+
+ body {
+ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+ color: var(--text);
+ background: #fff;
+ line-height: 1.6;
+ }
+
+ /* ── NAV ── */
+ nav {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ padding: 0 40px;
+ height: 64px;
+ background: #fff;
+ border-bottom: 1px solid var(--gray-200);
+ position: sticky;
+ top: 0;
+ z-index: 100;
+ }
+ .nav-logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; color: var(--navy); text-decoration: none; }
+ .nav-logo svg { width: 32px; height: 32px; }
+ .nav-links { display: flex; gap: 32px; list-style: none; }
+ .nav-links a { text-decoration: none; color: var(--gray-600); font-size: 14px; font-weight: 500; }
+ .nav-links a:hover { color: var(--navy); }
+ .nav-cta { background: var(--navy); color: #fff; padding: 10px 20px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none; }
+ .nav-cta:hover { background: var(--blue); }
+
+ /* ── HERO ── */
+ .hero {
+ background: linear-gradient(160deg, var(--navy) 0%, #1a3a6b 55%, #0d2d5e 100%);
+ color: #fff;
+ text-align: center;
+ padding: 80px 40px 100px;
+ }
+ .hero-label {
+ display: inline-block;
+ font-size: 12px;
+ font-weight: 700;
+ letter-spacing: 0.12em;
+ text-transform: uppercase;
+ color: var(--teal);
+ margin-bottom: 16px;
+ }
+ .hero h1 {
+ font-size: clamp(24px, 3.5vw, 44px);
+ font-weight: 800;
+ line-height: 1.15;
+ max-width: 900px;
+ white-space: nowrap;
+ margin: 0 auto 16px;
+ letter-spacing: -0.02em;
+ }
+ .hero p {
+ font-size: 18px;
+ color: rgba(255,255,255,0.72);
+ max-width: 560px;
+ margin: 0 auto 36px;
+ }
+ .hero-btns { display: flex; gap: 12px; justify-content: center; }
+ .btn-primary { background: var(--blue-light); color: #fff; padding: 14px 28px; border-radius: 8px; font-weight: 700; font-size: 15px; text-decoration: none; transition: background 0.2s; }
+ .btn-primary:hover { background: #2563eb; }
+ .btn-ghost { background: rgba(255,255,255,0.1); color: #fff; padding: 14px 28px; border-radius: 8px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid rgba(255,255,255,0.2); transition: background 0.2s; }
+ .btn-ghost:hover { background: rgba(255,255,255,0.18); }
+
+ /* ── SECTION WRAPPER ── */
+ .section { padding: 72px 40px; }
+ .section-center { text-align: center; margin-bottom: 48px; }
+ .section-label { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--blue); margin-bottom: 10px; }
+ .section-title { font-size: clamp(24px, 3vw, 36px); font-weight: 800; color: var(--navy); letter-spacing: -0.02em; margin-bottom: 12px; }
+ .section-sub { font-size: 16px; color: var(--gray-600); max-width: 560px; margin: 0 auto; }
+
+ /* ── PLATFORM TIERS ── */
+ .tiers-grid {
+ display: grid;
+ grid-template-columns: repeat(4, 1fr);
+ gap: 20px;
+ max-width: 1280px;
+ margin: 0 auto;
+ }
+ .tier-card {
+ border: 1.5px solid var(--gray-200);
+ border-radius: var(--radius);
+ padding: 28px 24px 32px;
+ display: flex;
+ flex-direction: column;
+ position: relative;
+ background: #fff;transition: box-shadow 0.2s, border-color 0.2s;
+ }
+ .tier-card:hover { box-shadow: 0 8px 32px rgba(29,95,219,0.10); border-color: var(--blue-light); }
+ .tier-card.featured {
+ border-color: var(--blue);
+ box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+ }
+ .tier-badge {
+ position: absolute;
+ top: -12px;
+ left: 50%;
+ transform: translateX(-50%);
+ background: var(--blue);
+ color: #fff;
+ font-size: 11px;
+ font-weight: 700;
+ letter-spacing: 0.08em;
+ text-transform: uppercase;
+ padding: 4px 12px;
+ border-radius: 99px;
+ white-space: nowrap;
+ }
+ .tier-num { font-size: 11px; font-weight: 700; color: var(--gray-400); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+ .tier-name { font-size: 24px; font-weight: 800; color: var(--navy); margin-bottom: 6px; }
+ .tier-tagline { font-size: 13px; color: var(--gray-600); margin-bottom: 20px; line-height: 1.4; min-height: 38px; }
+ .tier-divider { border: none; border-top: 1px solid var(--gray-200); margin-bottom: 20px; }
+ .tier-features { list-style: none; flex: 1; margin-bottom: 24px; display: flex; flex-direction: column; gap: 9px; }
+ .tier-features li { font-size: 13px; color: var(--gray-600); display: flex; gap: 8px; align-items: flex-start; }
+ .tier-features li .check { color: var(--blue-light); flex-shrink: 0; margin-top: 2px; }
+ .tier-features li .check-blue { color: var(--blue-light); flex-shrink: 0; margin-top: 2px; }
+ .tier-meta { background: var(--gray-50); border-radius: 8px; padding: 12px 14px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 6px; }
+ .tier-meta-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+ .tier-meta-row .label { color: var(--gray-400); font-weight: 500; }
+ .tier-meta-row .value { color: var(--navy); font-weight: 700; }
+ .tier-integrations { background: var(--gray-50); border-radius: 8px; padding: 12px 14px; margin-top: auto; margin-bottom: 16px; }
+ .tier-integrations-label { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gray-400); margin-bottom: 8px; }
+ .tier-integrations ul { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+ .tier-integrations li { font-size: 12px; color: var(--gray-600); display: flex; gap: 6px; align-items: flex-start; }
+ .tier-integrations li::before { content: "→"; color: var(--gray-400); flex-shrink: 0; font-size: 11px; margin-top: 1px; }
+ .check-product { color: var(--blue-light); flex-shrink: 0; margin-top: 2px; font-weight: 700; }
+ .tier-cta { display: block; text-align: center; padding: 12px; border-radius: 8px; font-weight: 700; font-size: 14px; text-decoration: none; transition: all 0.2s; border: 2px solid var(--navy); color: var(--navy); }
+ .tier-cta:hover { background: var(--navy); color: #fff; }
+ .tier-cta.featured-cta { background: var(--blue); border-color: var(--blue); color: #fff; }
+ .tier-cta.featured-cta:hover { background: #1d4ed8; border-color: #1d4ed8; }
+
+ /* ── OFFERINGS SECTION ── */
+ .offerings-section { background: var(--gray-50); }
+ .offerings-tabs {
+ display: flex;
+ gap: 0;
+ background: var(--gray-200);
+ border-radius: 10px;
+ padding: 4px;
+ margin: 0 auto 40px;
+ max-width: 600px;
+ }
+ .offering-tab {
+ flex: 1;
+ padding: 10px 16px;
+ border: none;
+ background: transparent;
+ font-size: 14px;
+ font-weight: 600;
+ color: var(--gray-600);
+ cursor: pointer;
+ border-radius: 8px;
+ transition: all 0.2s;
+ }
+ .offering-tab.active {
+ background: #fff;
+ color: var(--navy);
+ box-shadow: 0 1px 4px rgba(0,0,0,0.10);
+ }
+ .offering-panel { display: none; }
+ .offering-panel.active { display: block; }
+
+ /* Offering intro */
+ .offering-intro {
+ max-width: 900px;
+ margin: 0 auto 36px;
+ display: grid;
+ grid-template-columns: 1fr 1fr;
+ gap: 32px;align-items: center;
+ }
+ .offering-intro h3 { font-size: 22px; font-weight: 800; color: var(--navy); margin-bottom: 8px; }
+ .offering-intro p { font-size: 15px; color: var(--gray-600); line-height: 1.6; }
+ .offering-highlight-box {
+ background: var(--blue-xlight);
+ border: 1.5px solid #bfdbfe;
+ border-radius: var(--radius);
+ padding: 20px 22px;
+ }
+ .offering-highlight-box .hl-label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--blue); margin-bottom: 8px; }
+ .offering-highlight-box .hl-rule { font-size: 15px; color: var(--navy); font-weight: 500; line-height: 1.5; }
+ .offering-highlight-box .hl-rule strong { font-weight: 800; }
+
+ /* Credits table */
+ .credits-table-wrap { max-width: 900px; margin: 0 auto; overflow-x: auto; }
+ .credits-table {
+ width: 100%;
+ border-collapse: collapse;
+ border-radius: var(--radius);
+ overflow: hidden;
+ border: 1.5px solid var(--gray-200);
+ background: #fff;
+ }
+ .credits-table thead { background: var(--navy); color: #fff; }
+ .credits-table th {
+ padding: 14px 20px;
+ font-size: 12px;
+ font-weight: 700;
+ letter-spacing: 0.06em;
+ text-transform: uppercase;
+ text-align: left;
+ }
+ .credits-table td {
+ padding: 13px 20px;
+ font-size: 14px;
+ border-bottom: 1px solid var(--gray-100);
+ color: var(--gray-800);
+ }
+ .credits-table tbody tr:last-child td { border-bottom: none; }
+ .credits-table tbody tr:hover td { background: var(--gray-50); }
+ .credits-table .free-badge { display: inline-block; background: #dcfce7; color: #166534; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+ .credits-table .credits-val { font-weight: 700; color: var(--blue); }
+ .credits-table .tier-tag {
+ display: inline-block;
+ font-size: 11px;
+ font-weight: 600;
+ padding: 3px 8px;
+ border-radius: 6px;
+ margin-right: 4px;
+ }
+ .tag-start { background: #f1f5f9; color: #475569; }
+ .tag-scale { background: #eff6ff; color: #1d4ed8; }
+ .tag-bc { background: #f5f3ff; color: #6d28d9; }
+ .tag-ent { background: #fff7ed; color: #c2410c; }
+
+ /* ── AI AGENTS ── */
+ .ai-agents-grid {
+ max-width: 900px;
+ margin: 0 auto;
+ display: grid;
+ grid-template-columns: 1fr 1fr;
+ gap: 20px;
+ }
+ .agent-card {
+ background: #fff;
+ border: 1.5px solid var(--gray-200);
+ border-radius: var(--radius);
+ padding: 24px;
+ }
+ .agent-card h4 { font-size: 16px; font-weight: 800; color: var(--navy); margin-bottom: 6px; }
+ .agent-card .agent-desc { font-size: 13px; color: var(--gray-600); margin-bottom: 16px; line-height: 1.5; }
+ .agent-pricing-rows { display: flex; flex-direction: column; gap: 8px; }
+ .agent-pricing-row {
+ display: flex;
+ align-items: flex-start;
+ gap: 10px;
+ font-size: 13px;
+ padding: 10px 12px;
+ background: var(--gray-50);
+ border-radius: 8px;
+ }
+ .agent-pricing-row .dot {
+ width: 8px; height: 8px;
+ border-radius: 50%;
+ background: var(--blue-light);
+ flex-shrink: 0;
+ margin-top: 4px;
+ }
+ .agent-pricing-row .dot.green { background: var(--green); }
+ .agent-pricing-row .row-text { color: var(--gray-800); line-height: 1.4; }
+ .agent-pricing-row .row-text strong { font-weight: 700; color: var(--navy); }
+
+ /* ── NOTES STRIP ── */
+ .notes-strip {
+ background: var(--navy);
+ color: rgba(255,255,255,0.8);
+ text-align: center;
+ padding: 20px 40px;
+ font-size: 14px;
+ }
+ .notes-strip strong { color: #fff; }
+ .notes-strip a { color: var(--teal); text-decoration: none; }
+
+ /* ── CREDITS EXPLAINER ── */
+ .credits-explainer {
+ max-width: 900px;
+ margin: 0 auto;
+ background: var(--blue-xlight);
+ border: 1.5px solid #bfdbfe;
+ border-radius: var(--radius);
+ padding: 24px 28px;
+ display: flex;
+ gap: 20px;
+ align-items: flex-start;
+ }.credits-explainer .icon { font-size: 24px; flex-shrink: 0; }
+ .credits-explainer h4 { font-size: 15px; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
+ .credits-explainer p { font-size: 14px; color: var(--gray-600); line-height: 1.5; }
+ .credits-explainer p + p { margin-top: 6px; }
+
+ /* ── TESTIMONIALS PLACEHOLDER ── */
+ .testimonials-section { text-align: center; padding: 72px 40px; background: #fff; }
+ .testimonial-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; max-width: 1100px; margin: 40px auto 0; }
+ .testimonial-card { background: var(--gray-50); border-radius: var(--radius); padding: 28px; text-align: left; }
+ .testimonial-card blockquote { font-size: 15px; color: var(--gray-800); font-style: italic; line-height: 1.6; margin-bottom: 16px; }
+ .testimonial-card cite { font-size: 13px; font-weight: 700; color: var(--navy); font-style: normal; }
+ .testimonial-card .company { font-size: 12px; color: var(--gray-400); }
+
+ /* ── CONTACT FORM ── */
+ .contact-section { background: var(--gray-50); padding: 72px 40px; }
+ .contact-form { max-width: 540px; margin: 0 auto; }
+ .contact-form h2 { font-size: 28px; font-weight: 800; color: var(--navy); margin-bottom: 8px; text-align: center; }
+ .contact-form p { font-size: 15px; color: var(--gray-600); text-align: center; margin-bottom: 28px; }
+ .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+ .form-group { display: flex; flex-direction: column; gap: 5px; }
+ .form-group.full { grid-column: 1 / -1; }
+ .form-group label { font-size: 12px; font-weight: 600; color: var(--gray-600); }
+ .form-group input, .form-group select {
+ padding: 10px 13px;
+ border: 1.5px solid var(--gray-200);
+ border-radius: 8px;
+ font-size: 14px;
+ color: var(--text);
+ background: #fff;
+ }
+ .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--blue-light); box-shadow: 0 0 0 3px rgba(59,130,246,0.12); }
+ .form-submit { display: block; width: 100%; margin-top: 20px; background: var(--navy); color: #fff; border: none; padding: 14px; border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+ .form-submit:hover { background: var(--blue); }
+ .form-disclaimer { font-size: 12px; color: var(--gray-400); text-align: center; margin-top: 10px; }
+ .form-disclaimer a { color: var(--blue-light); text-decoration: none; }
+
+ /* ── FOOTER ── */
+ footer { background: var(--navy); color: rgba(255,255,255,0.5); text-align: center; padding: 28px 40px; font-size: 13px; }
+ footer strong { color: rgba(255,255,255,0.8); }
+
+ /* ── RESPONSIVE ── */
+ @media (max-width: 1024px) {
+ .tiers-grid { grid-template-columns: repeat(2, 1fr); }
+ .offering-intro { grid-template-columns: 1fr; }
+ .ai-agents-grid { grid-template-columns: 1fr; }
+ .testimonial-grid { grid-template-columns: 1fr; }
+ }
+ @media (max-width: 640px) {
+ .tiers-grid { grid-template-columns: 1fr; }
+ nav { padding: 0 20px; }
+ .nav-links { display: none; }
+ .section { padding: 48px 20px; }
+ .form-grid { grid-template-columns: 1fr; }
+ }
+ </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+ <a class="nav-logo" href="#">
+ <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+ <rect width="32" height="32" rx="8" fill="#0d1b2e"/>
+ <circle cx="16" cy="16" r="8" stroke="#3b82f6" stroke-width="2" fill="none"/>
+ <circle cx="16" cy="16" r="3" fill="#3b82f6"/>
+ </svg>
+ Monte Carlo
+ </a>
+ <ul class="nav-links">
+ <li><a href="#">Platform</a></li>
+ <li><a href="#">Solutions</a></li>
+ <li><a href="#">Resources</a></li>
+ <li><a href="#">Why Monte Carlo</a></li>
+ <li><a href="#" style="color: var(--navy); font-weight: 700;">Pricing</a></li>
+ </ul>
+ <a class="nav-cta" href="#">Get a demo</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+ <span class="hero-label">Pricing</span>
+ <h1>Products that make Agents smile</h1><p>All tiers include access to Agent Observability, ML Observability, Data Observability, and a fleet of agents to automate work.</p>
+ <div class="hero-btns">
+ <a class="btn-primary" href="#">Get a demo</a>
+ </div>
+</section>
+
+<!-- COMBINED TIERS + PRODUCTS -->
+<section class="section">
+ <div class="section-center">
+ <div class="section-label">Platform Tiers</div>
+ <h2 class="section-title">Choose your tier</h2>
+ <p class="section-sub">Buy credits and consume them based on our <a href="https://docs.getmontecarlo.com/docs/version-21" target="_blank" style="color: var(--blue); font-weight: 600; text-decoration: none;">Consumption Rates</a>. Cost per credit depends on the tier that makes sense for you.</p>
+ <div style="margin-top: 28px;">
+ <a href="#" style="display: inline-block; background: var(--navy); color: #fff; padding: 14px 32px; border-radius: 8px; font-weight: 700; font-size: 15px; text-decoration: none;">Request pricing</a>
+ </div>
+ </div>
+
+ <div class="tiers-grid">
+
+ <!-- START -->
+ <div class="tier-card">
+ <div class="tier-num">01</div>
+ <div class="tier-name">Start</div>
+ <div class="tier-tagline">For a small team to get started quickly</div>
+ <hr class="tier-divider">
+ <ul class="tier-features">
+ <li><span class="check-product">✓</span> Observability for Agents, ML, Data, and Performance</li>
+ <li><span class="check-product">✓</span> Fleet of agents to automate work</li>
+ <li><span class="check">✓</span> Incident triaging, root cause analysis &amp; lineage</li>
+ <li><span class="check">✓</span> Self-guided onboarding, 24-hour support SLA</li>
+ </ul>
+ <div class="tier-integrations">
+ <div class="tier-integrations-label">Integrations</div>
+ <ul>
+ <li>Agent platforms</li>
+ <li>Data Warehouse, Business Intelligence, ETL</li>
+ </ul>
+ </div>
+ <div class="tier-meta">
+ <div class="tier-meta-row"><span class="label">Users</span><span class="value">Up to 10</span></div>
+ <div class="tier-meta-row"><span class="label">Monitors</span><span class="value">Pay per monitor, limit 1,000</span></div>
+ <div class="tier-meta-row"><span class="label">API calls</span><span class="value">10,000 / day</span></div>
+ </div>
+ </div>
+
+ <!-- SCALE -->
+ <div class="tier-card">
+ <div class="tier-num">02</div>
+ <div class="tier-name">Scale</div>
+ <div class="tier-tagline">For a scaling company with multiple domains</div>
+ <hr class="tier-divider">
+ <ul class="tier-features">
+ <li><span class="check">✓</span> Everything in Start</li>
+ <li><span class="check">✓</span> Advanced Security: SSO, SCIM, Self-Hosted Storage, PII Filtering, Audit Logging</li>
+ <li><span class="check">✓</span> Automation: Data exports, Webhooks</li>
+ <li><span class="check">✓</span> Data Mesh support: Unlimited Data products, Domains</li>
+ <li><span class="check">✓</span> Expert-guided onboarding, 8-hour support SLA</li>
+ </ul>
+ <div class="tier-integrations">
+ <div class="tier-integrations-label">Integrations</div>
+ <ul>
+ <li>Everything in Start</li>
+ <li>Lakes: Databricks, Hive, Glue, Azure Data Lake</li>
+ <li>Databases: MySQL, Postgres, SQL Server</li>
+ </ul>
+ </div>
+ <div class="tier-meta">
+ <div class="tier-meta-row"><span class="label">Users</span><span class="value">Unlimited</span></div>
+ <div class="tier-meta-row"><span class="label">Monitors</span><span class="value">Pay per monitor</span></div>
+ <div class="tier-meta-row"><span class="label">API calls</span><span class="value">50,000 / day</span></div>
+ </div>
+ </div>
+
+ <!-- ENTERPRISE -->
+ <div class="tier-card">
+ <div class="tier-num">03</div>
+ <div class="tier-name">Enterprise</div>
+ <div class="tier-tagline">End-to-end coverage and governance for the enterprise</div>
+ <hr class="tier-divider">
+ <ul class="tier-features"><li><span class="check">✓</span> Everything in Scale</li>
+ <li><span class="check">✓</span> Multi-workspace support for testing and development</li>
+ <li><span class="check">✓</span> Advanced enterprise cost attribution ("chargebacks")</li>
+ <li><span class="check">✓</span> Expert onboarding and scaling, 4+ hour support SLA</li>
+ </ul>
+ <div class="tier-integrations">
+ <div class="tier-integrations-label">Integrations</div>
+ <ul>
+ <li>Everything in Scale</li>
+ <li>EDW: Oracle, SAP Hana, Teradata</li>
+ <li>Enterprise productivity + governance: ServiceNow, Data Catalogs</li>
+ </ul>
+ </div>
+ <div class="tier-meta">
+ <div class="tier-meta-row"><span class="label">Users</span><span class="value">Unlimited</span></div>
+ <div class="tier-meta-row"><span class="label">Monitors</span><span class="value">Pay per monitor</span></div>
+ <div class="tier-meta-row"><span class="label">API calls</span><span class="value">100,000 / day</span></div>
+ </div>
+ </div>
+
+ <!-- BUSINESS CRITICAL -->
+ <div class="tier-card">
+ <div class="tier-num">04</div>
+ <div class="tier-name">Business Critical</div>
+ <div class="tier-tagline">Maximum availability and resiliency for mission-critical environments</div>
+ <hr class="tier-divider">
+ <ul class="tier-features">
+ <li><span class="check">✓</span> Everything in Enterprise</li>
+ <li><span class="check">✓</span> Dedicated instance</li>
+ <li><span class="check">✓</span> Disaster recovery: rollover to a different region</li>
+ </ul>
+ <div class="tier-integrations">
+ <div class="tier-integrations-label">Integrations</div>
+ <ul>
+ <li>Everything in Enterprise</li>
+ </ul>
+ </div>
+ <div class="tier-meta">
+ <div class="tier-meta-row"><span class="label">Users</span><span class="value">Unlimited</span></div>
+ <div class="tier-meta-row"><span class="label">Monitors</span><span class="value">Pay per monitor</span></div>
+ <div class="tier-meta-row"><span class="label">API calls</span><span class="value">100,000 / day</span></div>
+ </div>
+ </div>
+
+ </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section class="testimonials-section">
+ <div class="section-label">What our customers say</div>
+ <h2 class="section-title">Battle-tested in 100s of production environments</h2>
+ <div class="testimonial-grid">
+ <div class="testimonial-card">
+ <blockquote>"Monte Carlo is the only solution that gives us end-to-end visibility across our entire data stack. The Agent Observability features are a game-changer."</blockquote>
+ <cite>Head of Data Engineering</cite>
+ <div class="company">Fortune 500 Retailer</div>
+ </div>
+ <div class="testimonial-card">
+ <blockquote>"We cut our mean time to resolution by 70% in the first quarter. The Troubleshooting Agent does in minutes what used to take our team hours."</blockquote>
+ <cite>VP of Data</cite>
+ <div class="company">SaaS Scale-up</div>
+ </div>
+ <div class="testimonial-card">
+ <blockquote>"The Credits model is flexible enough to grow with us — we started on Scale and could add Agent Observability without changing our base contract."</blockquote>
+ <cite>Director of Analytics Engineering</cite>
+ <div class="company">Global Financial Services</div>
+ </div>
+ </div>
+</section>
+
+<!-- CONTACT FORM -->
+<section class="contact-section">
+ <div class="contact-form">
+ <h2>Ready to get started?</h2>
+ <p>Tell us about your use case and we'll find the right plan for you.</p>
+ <div class="form-grid">
+ <div class="form-group full">
+ <label>Business Email *</label>
+ <input type="email" placeholder="you@company.com">
+ </div>
+ <div class="form-group">
+ <label>First name *</label>
+ <input type="text" placeholder="First name">
+ </div>
+ <div class="form-group">
+ <label>Last name *</label><input type="text" placeholder="Last name">
+ </div>
+ <div class="form-group">
+ <label>Company name *</label>
+ <input type="text" placeholder="Acme Corp">
+ </div>
+ <div class="form-group">
+ <label>Job title *</label>
+ <input type="text" placeholder="Data Engineer">
+ </div>
+ <div class="form-group full">
+ <label>Which offerings are you interested in?</label>
+ <select>
+ <option>Data Observability</option>
+ <option>Agent Observability</option>
+ <option>AI Agents</option>
+ <option>All three</option>
+ </select>
+ </div>
+ </div>
+ <button class="form-submit">Submit</button>
+ <p class="form-disclaimer">By submitting this form, you are giving Monte Carlo consent to communicate based on our <a href="#">privacy policy</a>. You can opt out anytime.</p>
+ </div>
+</section>
+
+<footer>
+ <strong>Monte Carlo</strong> &nbsp;·&nbsp; © 2026 Monte Carlo Data, Inc. &nbsp;·&nbsp; <a href="#" style="color: rgba(255,255,255,0.4); text-decoration:none;">Privacy Policy</a>
+</footer>
+
+<script>
+ function switchTab(offering) {
+ document.querySelectorAll('.offering-tab').forEach(t => t.classList.remove('active'));
+ document.querySelectorAll('.offering-panel').forEach(p => p.classList.remove('active'));
+
+ const panels = {
+ 'agent-obs': 'panel-agent-obs',
+ 'ml-obs': 'panel-ml-obs',
+ 'data-obs': 'panel-data-obs'
+ };
+ const tabs = ['agent-obs', 'ml-obs', 'data-obs'];
+
+ const idx = tabs.indexOf(offering);
+ document.querySelectorAll('.offering-tab')[idx].classList.add('active');
+ document.getElementById(panels[offering]).classList.add('active');
+ }
+</script>
+
+</body>
+</html>
